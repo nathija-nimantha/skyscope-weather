@@ -60,7 +60,7 @@ export default function WeatherApp() {
     try {
       const res = await fetch(`/api/weather?q=${encodeURIComponent(q)}`)
       if (!res.ok) {
-        throw new Error(res.status === 404 ? "not-found" : "unavailable")
+        throw new Error(res.status === 404 ? "not-found" : res.status === 429 ? "rate-limited" : "unavailable")
       }
       const data: WeatherData = await res.json()
       if (id !== requestId.current) return // a newer request superseded this one
@@ -68,10 +68,13 @@ export default function WeatherApp() {
       setWeather(data)
     } catch (err) {
       if (id !== requestId.current) return
+      const reason = err instanceof Error ? err.message : ""
       setError(
-        err instanceof Error && err.message === "not-found"
+        reason === "not-found"
           ? "We couldn't find that location. Try another city name."
-          : "Weather service is unavailable right now. Please try again shortly.",
+          : reason === "rate-limited"
+            ? "Too many requests in a short time. Please wait a minute and try again."
+            : "Weather service is unavailable right now. Please try again shortly.",
       )
     } finally {
       if (id === requestId.current) {
